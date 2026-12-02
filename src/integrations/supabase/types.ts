@@ -14,7 +14,43 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      scan_history: {
+        Row: {
+          analysis: NonNullable<Json>
+          correction_note: string | null
+          correction_verdict: string | null
+          created_at: string
+          id: string
+          input_data: NonNullable<Json>
+          mode: string
+          summary: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis: NonNullable<Json>
+          correction_note?: string | null
+          correction_verdict?: string | null
+          created_at?: string
+          id?: string
+          input_data: NonNullable<Json>
+          mode: string
+          summary: string
+          user_id: string
+        }
+        Update: {
+          analysis?: NonNullable<Json>
+          correction_note?: string | null
+          correction_verdict?: string | null
+          created_at?: string
+          id?: string
+          input_data?: NonNullable<Json>
+          mode?: string
+          summary?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
