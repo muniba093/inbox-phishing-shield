@@ -1,3 +1,4 @@
+
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -82,8 +83,11 @@ async function requestGeminiAnalysis<T>(
   memoryContext = "",
 ): Promise<T> {
   const googleApiKey = process.env["GOOGLE_API_KEY"];
+
   if (!googleApiKey) {
-    throw new Error("Gemini API key is not configured. Add your key in Project Settings → Secrets.");
+    throw new Error(
+      "Gemini API key is not configured. Add your key in Project Settings → Secrets.",
+    );
   }
 
   const response = await fetch(
@@ -95,115 +99,188 @@ async function requestGeminiAnalysis<T>(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        contents: [{
-          role: "user",
-          parts: [{ text: `${systemPrompt}\n\n${memoryContext ? `${memoryContext}\n\n` : ""}Current scan:\n${userMessage}` }],
-        }],
-        generationConfig: { responseMimeType: "application/json" },
+        contents: [
+          {
+            role: "user",
+            parts: [
+              {
+                text: `${systemPrompt}\n\n${
+                  memoryContext ? `${memoryContext}\n\n` : ""
+                }Current scan:\n${userMessage}`,
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+        },
       }),
     },
   );
 
   if (!response.ok) {
     const errorBody = await response.text();
-    console.error(`Gemini connector request failed [${response.status}]: ${errorBody}`);
+
+    console.error(
+      `Gemini connector request failed [${response.status}]: ${errorBody}`,
+    );
+
     if (response.status === 429) {
-      throw new Error("Gemini rate limit exceeded. Please try again shortly.");
+      throw new Error(
+        "Gemini rate limit exceeded. Please try again shortly.",
+      );
     }
-    throw new Error(`Gemini request failed [${response.status}]: ${errorBody}`);
+
+    throw new Error(
+      `Gemini request failed [${response.status}]: ${errorBody}`,
+    );
   }
 
   const payload: unknown = await response.json();
-  if (typeof payload !== "object" || payload === null || !("candidates" in payload)) {
+
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    !("candidates" in payload)
+  ) {
     throw new Error("Gemini returned an invalid response. Please try again.");
   }
+
   const candidates = payload.candidates;
+
   if (!Array.isArray(candidates)) {
     throw new Error("Gemini returned an invalid response. Please try again.");
   }
+
   const firstCandidate = candidates[0];
-  if (typeof firstCandidate !== "object" || firstCandidate === null || !("content" in firstCandidate)) {
+
+  if (
+    typeof firstCandidate !== "object" ||
+    firstCandidate === null ||
+    !("content" in firstCandidate)
+  ) {
     throw new Error("Gemini returned an invalid response. Please try again.");
   }
+
   const content = firstCandidate.content;
-  if (typeof content !== "object" || content === null || !("parts" in content)) {
+
+  if (
+    typeof content !== "object" ||
+    content === null ||
+    !("parts" in content)
+  ) {
     throw new Error("Gemini returned an invalid response. Please try again.");
   }
+
   const parts = content.parts;
+
   if (!Array.isArray(parts)) {
     throw new Error("Gemini returned an invalid response. Please try again.");
   }
+
   const firstPart = parts[0];
-  if (typeof firstPart !== "object" || firstPart === null || !("text" in firstPart)) {
+
+  if (
+    typeof firstPart !== "object" ||
+    firstPart === null ||
+    !("text" in firstPart)
+  ) {
     throw new Error("Gemini returned an invalid response. Please try again.");
   }
+
   const text = firstPart.text;
+
   if (typeof text !== "string") {
     throw new Error("Gemini returned an invalid response. Please try again.");
   }
 
   const cleaned = text.replace(/```json|```/g, "").trim();
+
   let parsed: unknown;
+
   try {
     parsed = JSON.parse(cleaned);
   } catch {
     throw new Error("Gemini returned an invalid response. Please try again.");
   }
+
   return schema.parse(parsed);
 }
 
-async function loadScanMemory(supabase: SupabaseClient<Database>): Promise<string> {
-  const { data, error } = await supabase
-    .from("scan_history")
-    .select("mode, summary, analysis, correction_verdict, correction_note")
-    .order("created_at", { ascending: false })
-    .limit(8);
+// UPDATED: Memory failure will no longer stop the scan.
+async function loadScanMemory(
+  supabase: SupabaseClient<Database>,
+): Promise<string> {
+  try {
+    const { data, error } = await supabase
+      .from("scan_history")
+      .select(
+        "mode, summary, analysis, correction_verdict, correction_note",
+      )
+      .order("created_at", { ascending: false })
+      .limit(8);
 
-  if (error) {
-    console.error("Could not load AI scan memory", error.message);
-    throw new Error("Your saved scan memory could not be loaded. Please try again.");
+    if (error) {
+      console.error(
+        "Could not load AI scan memory:",
+        error.message,
+      );
+
+      return "";
+    }
+
+    const sources = (data ?? []).flatMap((row) => {
+      const parsed = ScanMemorySourceSchema.safeParse(row);
+
+      return parsed.success ? [parsed.data] : [];
+    });
+
+    return buildScanMemoryContext(sources);
+  } catch (error) {
+    console.error("Scan memory unavailable:", error);
+
+    return "";
   }
-
-  const sources = (data ?? []).flatMap((row) => {
-    const parsed = ScanMemorySourceSchema.safeParse(row);
-    return parsed.success ? [parsed.data] : [];
-  });
-
-  return buildScanMemoryContext(sources);
 }
 
 export const analyzeEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => PhishingInputSchema.parse(data))
-  .handler(async ({ data, context }): Promise<PhishingAnalysis> =>
-    requestGeminiAnalysis(
+  .handler(async ({ data, context }): Promise<PhishingAnalysis> => {
+    const memoryContext = await loadScanMemory(context.supabase);
+
+    return requestGeminiAnalysis(
       EMAIL_PROMPT,
       `Subject: ${data.subject}\nFrom: ${data.sender}\nBody:\n${data.body}`,
       PhishingAnalysisSchema,
-      await loadScanMemory(context.supabase),
-    ),
-  );
+      memoryContext,
+    );
+  });
 
 export const analyzeSocialProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => SocialProfileInputSchema.parse(data))
-  .handler(async ({ data, context }): Promise<SocialProfileAnalysis> =>
-    requestGeminiAnalysis(
+  .handler(async ({ data, context }): Promise<SocialProfileAnalysis> => {
+    const memoryContext = await loadScanMemory(context.supabase);
+
+    return requestGeminiAnalysis(
       PROFILE_PROMPT,
       `Profile details:\n${JSON.stringify(data)}`,
       SocialProfileAnalysisSchema,
-      await loadScanMemory(context.supabase),
-    ),
-  );
+      memoryContext,
+    );
+  });
 
 export const analyzeWebsite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => WebsiteInputSchema.parse(data))
-  .handler(async ({ data, context }): Promise<WebsiteAnalysis> =>
-    requestGeminiAnalysis(
+  .handler(async ({ data, context }): Promise<WebsiteAnalysis> => {
+    const memoryContext = await loadScanMemory(context.supabase);
+
+    return requestGeminiAnalysis(
       WEBSITE_PROMPT,
       `Website details:\n${JSON.stringify(data)}`,
       WebsiteAnalysisSchema,
-      await loadScanMemory(context.supabase),
-    ),
-  );
+      memoryContext,
+    );
+  });
