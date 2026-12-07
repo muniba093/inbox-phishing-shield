@@ -1,3 +1,4 @@
+
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
@@ -12,6 +13,7 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -48,40 +50,108 @@
   --color-safe: var(--safe);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
+
   --font-display: "Space Grotesk", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+/* LIGHT THEME */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   --radius: 0.5rem;
+
+  --background: oklch(0.98 0.005 240);
+  --foreground: oklch(0.20 0.015 245);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.20 0.015 245);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.20 0.015 245);
+
+  --primary: oklch(0.55 0.13 210);
+  --primary-foreground: oklch(0.99 0 0);
+
+  --secondary: oklch(0.94 0.008 245);
+  --secondary-foreground: oklch(0.25 0.015 245);
+
+  --muted: oklch(0.94 0.008 245);
+  --muted-foreground: oklch(0.48 0.018 235);
+
+  --accent: oklch(0.92 0.035 200);
+  --accent-foreground: oklch(0.22 0.02 245);
+
+  --destructive: oklch(0.58 0.22 28);
+  --destructive-foreground: oklch(0.99 0 0);
+
+  --border: oklch(0.86 0.012 240);
+  --input: oklch(0.90 0.01 240);
+  --ring: oklch(0.55 0.13 210);
+
+  --safe: oklch(0.58 0.14 157);
+  --danger: oklch(0.58 0.2 28);
+  --warning: oklch(0.68 0.14 82);
+
+  --chart-1: oklch(0.55 0.13 210);
+  --chart-2: oklch(0.58 0.14 157);
+  --chart-3: oklch(0.68 0.14 82);
+  --chart-4: oklch(0.58 0.2 28);
+  --chart-5: oklch(0.55 0.08 250);
+
+  --sidebar: oklch(0.96 0.008 245);
+  --sidebar-foreground: oklch(0.20 0.015 245);
+  --sidebar-primary: oklch(0.55 0.13 210);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.92 0.035 200);
+  --sidebar-accent-foreground: oklch(0.22 0.02 245);
+  --sidebar-border: oklch(0.86 0.012 240);
+  --sidebar-ring: oklch(0.55 0.13 210);
+
+  --grid-line: oklch(0.45 0.02 220 / 8%);
+}
+
+/* DARK THEME */
+.dark {
+  color-scheme: dark;
+
   --background: oklch(0.14 0.008 245);
   --foreground: oklch(0.96 0.008 100);
+
   --card: oklch(0.19 0.012 245 / 88%);
   --card-foreground: oklch(0.96 0.008 100);
+
   --popover: oklch(0.19 0.012 245);
   --popover-foreground: oklch(0.96 0.008 100);
+
   --primary: oklch(0.78 0.14 195);
   --primary-foreground: oklch(0.15 0.015 245);
+
   --secondary: oklch(0.23 0.014 245);
   --secondary-foreground: oklch(0.93 0.008 100);
+
   --muted: oklch(0.22 0.012 245);
   --muted-foreground: oklch(0.7 0.018 235);
+
   --accent: oklch(0.25 0.04 195);
   --accent-foreground: oklch(0.96 0.008 100);
+
   --destructive: oklch(0.61 0.2 28);
   --destructive-foreground: oklch(0.98 0.01 90);
+
   --border: oklch(0.48 0.022 235 / 28%);
   --input: oklch(0.22 0.012 245);
   --ring: oklch(0.78 0.14 195);
+
   --safe: oklch(0.78 0.14 157);
   --danger: oklch(0.68 0.2 28);
   --warning: oklch(0.81 0.15 82);
+
   --chart-1: oklch(0.78 0.14 195);
   --chart-2: oklch(0.78 0.14 157);
   --chart-3: oklch(0.81 0.15 82);
   --chart-4: oklch(0.68 0.2 28);
   --chart-5: oklch(0.7 0.08 250);
+
   --sidebar: oklch(0.17 0.01 245);
   --sidebar-foreground: oklch(0.96 0.008 100);
   --sidebar-primary: oklch(0.78 0.14 195);
@@ -90,11 +160,8 @@
   --sidebar-accent-foreground: oklch(0.96 0.008 100);
   --sidebar-border: oklch(0.48 0.022 235 / 28%);
   --sidebar-ring: oklch(0.78 0.14 195);
-  --grid-line: oklch(0.76 0.025 220 / 7%);
-}
 
-.dark {
-  color-scheme: dark;
+  --grid-line: oklch(0.76 0.025 220 / 7%);
 }
 
 @layer base {
@@ -107,9 +174,11 @@
     color: var(--color-foreground);
     font-family: var(--font-display);
     -webkit-font-smoothing: antialiased;
+
     background-image:
       linear-gradient(var(--grid-line) 1px, transparent 1px),
       linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+
     background-size: 40px 40px;
     min-height: 100vh;
   }
@@ -136,8 +205,15 @@
 }
 
 @keyframes radar-pulse {
-  0% { transform: scale(0.8); opacity: 0.8; }
-  100% { transform: scale(2.2); opacity: 0; }
+  0% {
+    transform: scale(0.8);
+    opacity: 0.8;
+  }
+
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
 }
 
 @utility animate-radar {
