@@ -102,6 +102,7 @@ function PhishGuardPage() {
   const [result, setResult] = useState<ScanAnalysis | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [demoMode, setDemoMode] = useState(false);
+  const [resultIsDemo, setResultIsDemo] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const analyzerRef = useRef<HTMLDivElement>(null);
@@ -134,6 +135,7 @@ function PhishGuardPage() {
   };
 
   const handleAnalyze = async () => {
+    setResultIsDemo(false);
     const { data: userData, error: userError } = await supabase.auth.getUser();
     if (userError || !userData.user) {
       toast.error("Please sign in to run a scan");
@@ -171,6 +173,7 @@ function PhishGuardPage() {
         summary = websiteUrl;
       }
       setResult(res);
+      setResultIsDemo(false);
       setHistory((h) => [
         { id: crypto.randomUUID(), subject: summary, verdict: res.verdict, ts: Date.now() },
         ...h,
@@ -182,7 +185,55 @@ function PhishGuardPage() {
     }
   };
 
+  const runSectionDemo = (section: "profile" | "website") => {
+    setResultIsDemo(true);
+    if (section === "profile") {
+      setPlatform("Instagram");
+      setProfileUrl("https://instagram.example/brand_support_help");
+      setUsername("@brand_support_help");
+      setDisplayName("Official Brand Support");
+      setBio("Official support team. Send your password and verification code to restore your account immediately.");
+      setAccountAge("2 weeks");
+      setFollowers("18");
+      setFollowing("2,450");
+      setProfileDetails("Requests login credentials and verification codes; claims urgent account suspension.");
+      setResult({
+        verdict: "SUSPICIOUS",
+        confidence: 96,
+        risk_level: "High",
+        indicators: {
+          very_new_account: true,
+          low_follower_count: true,
+          unusually_high_following: true,
+          requests_sensitive_information: true,
+          urgent_or_threatening_language: true,
+          possible_brand_impersonation: true,
+        },
+        explanation: "SIMULATED DEMO: This sample profile shows several warning signs, including a recently created account, an unusually high following count, brand-support impersonation cues, and a request for passwords or verification codes. These are illustrative signals only; no real social account was visited or verified.",
+      } as ScanAnalysis);
+    } else {
+      setWebsiteUrl("https://secure-account-verification.example");
+      setPageContent("Your account will be suspended today. Verify your password, card details, and one-time code immediately to avoid losing access.");
+      setResult({
+        verdict: "SUSPICIOUS",
+        confidence: 98,
+        risk_level: "High",
+        indicators: {
+          suspicious_domain_wording: true,
+          brand_or_service_impersonation_cues: true,
+          urgent_or_threatening_language: true,
+          requests_sensitive_information: true,
+          suspicious_url_structure: true,
+          safe_context_provided: false,
+        },
+        explanation: "SIMULATED DEMO: This sample website text uses urgent account-suspension language and asks for passwords, payment details, and one-time codes. The example URL also uses account-verification wording. These are illustrative warning signs only; PhishGuard did not visit the website, resolve its domain, or perform a live security check.",
+      } as ScanAnalysis);
+    }
+    toast.info("Demo result loaded — this is simulated, not a live scan.");
+  };
+
   const handleReset = () => {
+    setResultIsDemo(false);
     setSubject(""); setSender(""); setBody("");
     setProfileUrl(""); setDisplayName(""); setUsername(""); setBio("");
     setAccountAge(""); setFollowers(""); setFollowing(""); setProfileDetails("");
@@ -196,14 +247,14 @@ function PhishGuardPage() {
 
   const copyResult = () => {
     if (!result) return;
-    const txt = `PhishGuard AI ${mode} scan\nVerdict: ${formatVerdict(result.verdict)}\nConfidence: ${result.confidence}%\nRisk: ${result.risk_level}\n\n${result.explanation}`;
+    const txt = `PhishGuard AI ${mode} scan${resultIsDemo ? " — SIMULATED DEMO (NOT A LIVE SCAN)" : ""}\nVerdict: ${formatVerdict(result.verdict)}\nConfidence: ${result.confidence}%\nRisk: ${result.risk_level}\n\n${result.explanation}`;
     navigator.clipboard.writeText(txt);
     toast.success("Result copied to clipboard");
   };
 
   const shareResult = () => {
     if (!result) return;
-    const txt = `PhishGuard AI ${mode} scan\nVerdict: ${formatVerdict(result.verdict)}\nConfidence: ${result.confidence}%\nRisk: ${result.risk_level}`;
+    const txt = `PhishGuard AI ${mode} scan${resultIsDemo ? " — SIMULATED DEMO (NOT A LIVE SCAN)" : ""}\nVerdict: ${formatVerdict(result.verdict)}\nConfidence: ${result.confidence}%\nRisk: ${result.risk_level}`;
     navigator.clipboard.writeText(txt);
     toast.success("Shareable summary copied");
   };
@@ -226,7 +277,7 @@ function PhishGuardPage() {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
     doc.setTextColor(180, 200, 220);
-    doc.text(`${mode === "email" ? "Email" : mode === "profile" ? "Social Profile" : "Website"} Risk Report`, M, 70);
+    doc.text(`${mode === "email" ? "Email" : mode === "profile" ? "Social Profile" : "Website"} Risk Report${resultIsDemo ? " — SIMULATED DEMO" : ""}`, M, 70);
     doc.text(new Date().toLocaleString(), W - M, 70, { align: "right" });
     y = 130;
 
@@ -309,13 +360,13 @@ function PhishGuardPage() {
           <div className="mt-12 grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-5">
             <div className="glass min-w-0 rounded-lg p-6 md:p-8 lg:col-span-3">
               <div className="mb-6 flex flex-wrap gap-2 border-b border-border pb-4" role="tablist" aria-label="Threat detector">
-                <Button role="tab" aria-selected={mode === "email"} onClick={() => { setMode("email"); setResult(null); }} variant={mode === "email" ? "default" : "outline"} className={mode === "email" ? "bg-primary text-primary-foreground" : "border-border bg-transparent"}>
+                <Button role="tab" aria-selected={mode === "email"} onClick={() => { setMode("email"); setResult(null); setResultIsDemo(false); }} variant={mode === "email" ? "default" : "outline"} className={mode === "email" ? "bg-primary text-primary-foreground" : "border-border bg-transparent"}>
                   <Mail className="size-4" /> Email
                 </Button>
-                <Button role="tab" aria-selected={mode === "profile"} onClick={() => { setMode("profile"); setResult(null); }} variant={mode === "profile" ? "default" : "outline"} className={mode === "profile" ? "bg-primary text-primary-foreground" : "border-border bg-transparent"}>
+                <Button role="tab" aria-selected={mode === "profile"} onClick={() => { setMode("profile"); setResult(null); setResultIsDemo(false); }} variant={mode === "profile" ? "default" : "outline"} className={mode === "profile" ? "bg-primary text-primary-foreground" : "border-border bg-transparent"}>
                   <UserRound className="size-4" /> Social profile
                 </Button>
-                <Button role="tab" aria-selected={mode === "website"} onClick={() => { setMode("website"); setResult(null); }} variant={mode === "website" ? "default" : "outline"} className={mode === "website" ? "bg-primary text-primary-foreground" : "border-border bg-transparent"}>
+                <Button role="tab" aria-selected={mode === "website"} onClick={() => { setMode("website"); setResult(null); setResultIsDemo(false); }} variant={mode === "website" ? "default" : "outline"} className={mode === "website" ? "bg-primary text-primary-foreground" : "border-border bg-transparent"}>
                   <Globe2 className="size-4" /> Website
                 </Button>
               </div>
@@ -338,6 +389,28 @@ function PhishGuardPage() {
                       <Button onClick={() => loadSample("safe")} variant="outline" size="sm" className="border-safe/40 bg-safe/10 text-safe hover:bg-safe/20">Load safe sample</Button>
                     </div>
                   )}
+                </div>
+              )}
+
+              {mode === "profile" && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <FlaskConical className="size-4 text-primary" /> Try a sample social-profile analysis
+                  </div>
+                  <Button onClick={() => runSectionDemo("profile")} variant="outline" size="sm" className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/20">
+                    <FlaskConical className="size-4" /> Try Demo
+                  </Button>
+                </div>
+              )}
+
+              {mode === "website" && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <FlaskConical className="size-4 text-primary" /> Try a sample website-risk analysis
+                  </div>
+                  <Button onClick={() => runSectionDemo("website")} variant="outline" size="sm" className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/20">
+                    <FlaskConical className="size-4" /> Try Demo
+                  </Button>
                 </div>
               )}
 
@@ -476,7 +549,7 @@ function PhishGuardPage() {
             </div>
 
             <div className="min-w-0 space-y-6 lg:col-span-2">
-              <Tilt max={6}><ResultPanel result={result} loading={loading} onCopy={copyResult} onShare={shareResult} onExport={exportPdf} /></Tilt>
+              <Tilt max={6}><ResultPanel result={result} loading={loading} isDemo={resultIsDemo} onCopy={copyResult} onShare={shareResult} onExport={exportPdf} /></Tilt>
               <HistoryPanel items={history} />
             </div>
           </div>
@@ -643,8 +716,8 @@ function Field({ icon, label, children }: { icon: React.ReactNode; label: string
 }
 
 function ResultPanel({
-  result, loading, onCopy, onShare, onExport,
-}: { result: ScanAnalysis | null; loading: boolean; onCopy: () => void; onShare: () => void; onExport: () => void }) {
+  result, loading, isDemo, onCopy, onShare, onExport,
+}: { result: ScanAnalysis | null; loading: boolean; isDemo: boolean; onCopy: () => void; onShare: () => void; onExport: () => void }) {
   if (loading) {
     return (
       <div className="glass rounded-lg p-8 text-center">
@@ -674,6 +747,11 @@ function ResultPanel({
 
   return (
     <div className="glass rounded-lg p-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {isDemo && (
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-warning">
+          <FlaskConical className="size-4" /> Demo / Simulated Results — Not a Live Scan
+        </div>
+      )}
       <div className={`flex items-center gap-3 rounded-lg border p-4 ${isPhish ? "border-danger/40 bg-danger/10" : "border-safe/40 bg-safe/10"}`}>
         {isPhish ? <ShieldAlert className="size-8 text-danger" /> : <ShieldCheck className="size-8 text-safe" />}
         <div>
